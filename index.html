@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#101817" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23e6c86e'/%3E%3Ccircle cx='16' cy='16' r='11' fill='%23101817'/%3E%3Cpath d='M16 6v9' stroke='%23f1ebdc' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E" />
+    <title>Safe Wheelpack Explorer — S&amp;G 6730-style lock</title>
+    <link rel="stylesheet" href="/src/ui/styles.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Safe Wheelpack Explorer</h1>
+    </header>
+
+    <main>
+      <section id="viewport" class="panel">
+        <div id="lock-banner" class="banner">LOCKED</div>
+        <details class="view-settings">
+          <summary>View settings</summary>
+          <div class="view-settings-body">
+            <label class="row">Exploded view
+              <input type="range" id="explode" min="0" max="1" step="0.01" value="0" />
+            </label>
+            <label class="check"><input type="checkbox" id="xray" /> X-ray (see-through wheels)</label>
+            <label class="check"><input type="checkbox" id="labels" checked /> Part labels</label>
+            <h4>Parts</h4>
+            <div id="visibility"></div>
+          </div>
+        </details>
+        <div id="part-info" class="part-info" hidden>
+          <button class="close" aria-label="Close">×</button>
+          <h3></h3>
+          <p></p>
+        </div>
+        <p class="view-hint">Click any part in the 3D view to learn what it does</p>
+      </section>
+
+      <aside id="sidebar">
+        <div id="guide" class="panel guide" hidden>
+          <div class="guide-head">
+            <span id="guide-step"></span>
+            <button type="button" id="guide-pause" aria-label="Pause" title="Pause">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path class="icon-pause" d="M4 3h3v10H4zM9 3h3v10H9z" /><path class="icon-play" d="M4.5 2.5v11l9-5.5z" /></svg>
+            </button>
+            <button type="button" id="guide-close" class="close" aria-label="Close" hidden>×</button>
+          </div>
+          <div aria-live="polite">
+            <h3 id="guide-title"></h3>
+            <p id="guide-detail"></p>
+          </div>
+          <div class="guide-foot">
+            <span id="guide-count"></span>
+            <button type="button" id="guide-go">Start now</button>
+          </div>
+          <div class="guide-timer"><div id="guide-timer"></div></div>
+        </div>
+
+        <div class="panel dial-panel">
+          <button type="button" id="dial-help-btn" class="help-btn tip-btn" aria-label="How to turn the dial" aria-expanded="false" aria-describedby="dial-hint">?</button>
+          <div id="dial-host"></div>
+          <div class="readout">
+            <div class="readout-label">Dial reads</div>
+            <div class="big" id="reading">00.0</div>
+            <div id="direction">—</div>
+            <div id="turns">turns since reversal: 0.00</div>
+          </div>
+          <p class="hint" id="dial-hint">Drag the dial, scroll over it, or focus it and use the ← → arrow keys (Shift for ×10). Left (counter-clockwise) raises the number.</p>
+        </div>
+
+        <div class="panel controls-panel">
+          <div class="combo-section">
+            <h4>Combination</h4>
+            <div class="combo-inputs">
+              <label class="wheel-1"><span>Wheel 1</span><input type="number" id="c1" min="0" max="99" value="50" /></label>
+              <label class="wheel-2"><span>Wheel 2</span><input type="number" id="c2" min="0" max="99" value="25" /></label>
+              <label class="wheel-3"><span>Wheel 3</span><input type="number" id="c3" min="0" max="99" value="75" /></label>
+            </div>
+            <ul id="combo-warnings" class="warnings"></ul>
+            <div id="combo-msg" class="console-msg"></div>
+            <div class="row buttons">
+              <button id="dial-all" class="primary">Dial it for me</button>
+              <button id="scramble">Scramble wheels</button>
+            </div>
+            <div class="steps-row">
+              <label class="check"><input type="checkbox" id="show-steps" checked /> Show instructions</label>
+              <button type="button" class="help-btn tip-btn" aria-label="What Show instructions does" aria-expanded="false" aria-describedby="steps-tip">?</button>
+              <span class="tip" id="steps-tip" role="tooltip">On: "Dial it for me" explains each move and pauses so you can read it before the dial turns. Off: it dials the whole combination straight through.</span>
+            </div>
+
+          </div>
+          <div class="console-section">
+            <div class="console-head">
+              <h4>Dial console</h4>
+              <button type="button" id="console-help-btn" class="help-btn" aria-expanded="false" aria-controls="console-help" title="How to use the dial console">?</button>
+            </div>
+            <div id="console-help" class="console-help" hidden>
+              <p>Type one or more dial moves separated by spaces, then press <kbd>Enter</kbd>. They play in order.</p>
+              <table>
+                <tr><td><code>4l50</code></td><td>Turn <b>left</b>, stopping the <b>4th</b> time 50 reaches the index</td></tr>
+                <tr><td><code>3r25</code></td><td>Turn <b>right</b>, stopping the <b>3rd</b> time 25 reaches the index</td></tr>
+                <tr><td><code>l10</code></td><td>Leave out the count to stop the 1st time</td></tr>
+                <tr><td><code>r</code></td><td>Turn right until the dial stops (opens the lock)</td></tr>
+              </table>
+              <p><b>Example:</b> <code>4l50 3r25 2l75 r</code> dials 50-25-75 and opens.
+                <button type="button" class="link-btn" data-example="4l50 3r25 2l75 r">Try it</button></p>
+              <p>Left (counter-clockwise) raises the number, and right lowers it. Decimals work (<code>l12.5</code>), and case doesn't matter.</p>
+              <p><kbd>↑</kbd> / <kbd>↓</kbd> recall earlier commands. <kbd>Esc</kbd> stops a run. If the lock opens partway through, the rest of the commands are skipped.</p>
+            </div>
+            <form id="console-form" class="console-row" autocomplete="off">
+              <span class="prompt">&gt;</span>
+              <input id="console-input" type="text" spellcheck="false" placeholder="4l50 3r25 2l75 r   (? = help)" aria-label="Dial commands" title="Commands like 4l50 (left, 4th time at 50), 3r25 (right, 3rd time at 25) or r (right until it stops), separated by spaces. Press Enter to run." />
+              <button type="submit">Run</button>
+            </form>
+            <div id="console-tokens" class="console-tokens"></div>
+            <div id="console-msg" class="console-msg"></div>
+            <label class="check"><input type="checkbox" id="hold-lever" /> <span>Hold the lever up <small>The fence never drops in, so the lock can't open and the dial never stops.</small></span></label>
+            <label class="row">Animation speed
+              <input type="range" id="speed" min="-10" max="10" step="0.5" value="0" />
+            </label>
+          </div>
+        </div>
+
+      </aside>
+
+      <div class="views-2d">
+      <section class="panel bottom" id="front-host">
+        <h4>Front X-ray <small>true angles, schematic radii</small></h4>
+      </section>
+      <section class="panel bottom" id="strip-host">
+        <h4>Gate alignment <span class="wide-only">under the fence</span></h4>
+        <div id="strip"></div>
+      </section>
+      </div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

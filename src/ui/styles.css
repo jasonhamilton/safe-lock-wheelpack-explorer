@@ -1,0 +1,350 @@
+/*
+ * Safe enamel, engraved cream and brass.
+ * Brass marks controls. Green means "lined up / open" and the fence. Each wheel
+ * keeps one alloy colour (--wheel-1..3) in every view; the 3D tints in
+ * render3d/parts.ts match them.
+ */
+:root {
+  --bg: #101817;
+  --panel: #18221f;
+  --panel-2: #22302c;
+  --well: #0c1211;
+  --line: #2d3d38;
+  --line-strong: #4a5f58;
+  --text: #f1ebdc;
+  --text-2: #cbd0c5;
+  --muted: #9cada5;
+  --brass: #e6c86e;
+  --go: #58dba6;
+  --warn: #f0b354;
+  --fly: #ee5a43;
+  --pin: #4db2ea;
+  --wheel-1: #e6c86e;
+  --wheel-2: #d08f45;
+  --wheel-3: #a8693d;
+  --steel: #a9b4b3;
+  --engraved: 'DIN Alternate', 'Bahnschrift', 'Roboto Condensed', system-ui, sans-serif;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  display: flex; flex-direction: column;
+  background: var(--bg); color: var(--text);
+  font: 13px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif;
+  scrollbar-color: var(--line-strong) transparent;
+}
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+
+header { display: flex; align-items: baseline; gap: 6px 18px; flex-wrap: wrap; padding: 14px 18px 10px; }
+header h1 { margin: 0; font: 700 22px/1.1 var(--engraved); }
+h4 { margin: 0 0 10px; font: 700 15px/1.2 var(--engraved); color: var(--text); }
+h4 small { margin-left: 6px; font: 12px system-ui, -apple-system, 'Segoe UI', sans-serif; color: var(--muted); }
+
+main {
+  flex: 1;
+  display: grid;
+  grid-template-columns: clamp(270px, 24vw, 360px) minmax(0, 1fr) 370px;
+  grid-template-rows: minmax(360px, 1fr) clamp(270px, 34vh, 360px);
+  grid-template-areas: 'view view side' 'front strip side';
+  gap: 10px;
+  padding: 0 12px 12px;
+  min-height: 652px;
+}
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
+#viewport {
+  grid-area: view; position: relative; padding: 0; overflow: hidden; min-width: 0;
+  background: radial-gradient(ellipse 75% 85% at 48% 45%, #3a4f49 0%, #22312d 48%, #131c1a 100%);
+  transition: border-color 0.4s, box-shadow 0.4s;
+}
+#viewport.is-open { border-color: var(--go); box-shadow: 0 0 0 1px var(--go); }
+#viewport canvas { position: absolute; inset: 0; display: block; }
+#sidebar { grid-area: side; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; min-height: 0; }
+#sidebar > .panel:last-child { flex: 1 0 auto; }
+#front-host { grid-area: front; display: flex; flex-direction: column; min-height: 0; }
+#strip-host { grid-area: strip; display: flex; flex-direction: column; min-height: 0; }
+
+/* 3D view overlays */
+.label-layer { position: absolute !important; inset: 0; z-index: 0; pointer-events: none; } /* z-index keeps labels under the panels */
+.part-label { padding: 1px 6px; border-radius: 3px; font-size: 12px; white-space: nowrap; color: var(--text); background: rgba(12, 18, 17, 0.72); }
+.part-label[class*='wheel-'] { border-left: 3px solid var(--wheel); }
+.wheel-1 { --wheel: var(--wheel-1); }
+.wheel-2 { --wheel: var(--wheel-2); }
+.wheel-3 { --wheel: var(--wheel-3); }
+
+.banner {
+  position: absolute; top: 12px; left: 12px; z-index: 2;
+  display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 10px; border-radius: 6px;
+  font: 700 16px/1.2 var(--engraved); letter-spacing: 0.04em;
+  --state: #ff8b78; color: var(--state); background: rgba(12, 18, 17, 0.82); border: 1px solid var(--state);
+}
+.banner::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--state); }
+.banner.engaged { --state: var(--warn); }
+.banner.held { --state: #8fc9f5; }
+.banner.open { color: #0c1a14; background: var(--go); border-color: var(--go); --state: #0c1a14; }
+
+.part-info {
+  position: absolute; left: 12px; bottom: 12px; z-index: 2; max-width: min(420px, calc(100% - 24px));
+  background: rgba(16, 24, 23, 0.95); border: 1px solid var(--line-strong); border-radius: 8px; padding: 12px 40px 12px 14px;
+}
+.part-info h3 { margin: 0 0 4px; font: 700 17px/1.25 var(--engraved); color: var(--brass); }
+.part-info p { margin: 0; color: var(--text-2); }
+.part-info .close { position: absolute; top: 8px; right: 8px; width: 26px; height: 26px; padding: 0; line-height: 1; }
+
+/* Sits where the part description opens, so it steps aside for it. */
+.view-hint {
+  position: absolute; left: 14px; bottom: 12px; z-index: 1; margin: 0; max-width: calc(100% - 28px);
+  font-size: 12px; color: var(--text-2); pointer-events: none;
+}
+.part-info:not([hidden]) ~ .view-hint { display: none; }
+
+.view-settings {
+  position: absolute; top: 12px; right: 12px; z-index: 3; max-height: calc(100% - 24px); overflow-y: auto;
+  background: rgba(16, 24, 23, 0.94); border: 1px solid var(--line); border-radius: 6px;
+}
+.view-settings[open] { width: 280px; border-color: var(--line-strong); }
+.view-settings summary { cursor: pointer; padding: 6px 12px; font-weight: 600; user-select: none; }
+.view-settings summary:hover { color: var(--brass); }
+.view-settings summary:focus-visible { outline-offset: -2px; }
+.view-settings[open] summary { border-bottom: 1px solid var(--line); }
+.view-settings-body { padding: 8px 12px 12px; }
+.view-settings-body h4 { margin: 14px 0 6px; }
+
+/* Controls */
+button, input[type='number'] {
+  background: var(--panel-2); color: var(--text); border: 1px solid var(--line-strong); border-radius: 6px;
+  padding: 6px 11px; font: inherit;
+}
+button { cursor: pointer; transition: background 0.12s, border-color 0.12s; }
+button:hover { background: #2c3d38; border-color: #6a8279; }
+button:active { transform: translateY(1px); }
+button.primary { background: var(--brass); border-color: var(--brass); color: #1c1708; font-weight: 650; }
+button.primary:hover { background: #f3da8b; border-color: #f3da8b; }
+#dial-all { min-width: 112px; } /* same width as "Stop" */
+button.primary.stop { background: #4a221c; border-color: #ff8b78; color: #ffc3b8; }
+button.primary.stop:hover { background: #5d2b23; border-color: #ffa898; }
+input[type='checkbox'] { accent-color: var(--brass); margin: 2px 0 0; flex: none; }
+input[type='range'] { flex: 1; min-width: 0; height: 18px; margin: 0; appearance: none; background: transparent; cursor: pointer; }
+input[type='range']::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--line-strong); }
+input[type='range']::-moz-range-track { height: 4px; border-radius: 2px; background: var(--line-strong); }
+input[type='range']::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; margin-top: -6px; border-radius: 50%; background: var(--brass); border: 3px solid var(--panel); box-shadow: 0 0 0 1px var(--brass); }
+input[type='range']::-moz-range-thumb { width: 11px; height: 11px; border-radius: 50%; background: var(--brass); border: 3px solid var(--panel); box-shadow: 0 0 0 1px var(--brass); }
+.row { display: flex; align-items: center; gap: 12px; margin: 10px 0 0; }
+label.row { justify-content: space-between; }
+.row.buttons { flex-wrap: wrap; gap: 6px; }
+.check { display: flex; align-items: flex-start; gap: 8px; margin: 6px 0; cursor: pointer; }
+.check small { display: block; font-size: 12px; color: var(--muted); }
+.hint { color: var(--muted); font-size: 12px; margin: 8px 0; }
+.warnings { margin: 8px 0 0; padding-left: 18px; color: var(--warn); font-size: 12px; }
+.warnings:empty { display: none; }
+
+.combo-inputs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.combo-inputs label { min-width: 0; font-size: 12px; color: var(--muted); }
+.combo-inputs label span { display: block; margin-bottom: 3px; }
+.combo-inputs input {
+  width: 100%; padding: 4px 6px 3px; text-align: center; appearance: textfield;
+  font: 700 26px/1.2 var(--engraved); background: var(--well);
+  border-color: var(--line); border-bottom: 3px solid var(--wheel);
+}
+.combo-inputs input::-webkit-inner-spin-button { appearance: none; margin: 0; }
+
+/* "Dial it for me" instructions */
+.guide { flex: none; border-color: var(--wheel, var(--go)); border-top-width: 4px; }
+.guide-head { display: flex; align-items: center; justify-content: space-between; min-height: 24px; color: var(--muted); font-size: 12px; }
+.guide .close { width: 26px; height: 26px; padding: 0; line-height: 1; }
+#guide-pause { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; }
+#guide-pause svg { width: 16px; height: 16px; fill: currentColor; }
+#guide-pause.paused { background: var(--brass); border-color: var(--brass); color: #1c1708; }
+#guide-pause:not(.paused) .icon-play, #guide-pause.paused .icon-pause { display: none; }
+.guide h3 { margin: 2px 0 4px; font: 700 22px/1.2 var(--engraved); text-wrap: balance; }
+.guide p { margin: 0; color: var(--text-2); font-size: 14px; }
+.guide-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 34px; margin-top: 8px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.guide-timer { height: 3px; margin-top: 8px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.guide:has(#guide-close:not([hidden])) :is(.guide-foot, .guide-timer) { display: none; } /* finished */
+#guide-timer { height: 100%; background: var(--wheel, var(--go)); }
+
+/* Dial */
+.dial-panel { display: grid; grid-template-columns: 214px minmax(0, 1fr); gap: 10px 14px; align-items: center; }
+.dial-panel .hint { grid-column: 1 / -1; margin: 0; }
+#dial-host { line-height: 0; }
+#dial-help-btn { display: none; } /* small screens only */
+.views-2d { display: contents; }
+.dial-widget { width: 214px; height: 221px; touch-action: none; cursor: grab; outline: none; }
+.dial-widget:active { cursor: grabbing; }
+.dial-widget:focus-visible .dial-ring { stroke: var(--brass); stroke-width: 3; }
+.dial-ring { stroke: #6b7977; stroke-width: 1; }
+.dial-disc { stroke: #000; stroke-width: 1.5; }
+.tick { stroke: #b9bcb2; stroke-width: 0.9; }
+.tick.major { stroke: var(--text); stroke-width: 1.8; }
+.dial-num { fill: var(--text); font: 700 16px var(--engraved); text-anchor: middle; user-select: none; }
+.dial-knob { stroke: #050707; stroke-width: 1; }
+.dial-cap { stroke: #56625f; stroke-width: 0.8; }
+.dial-grip { fill: var(--text); }
+.dial-index { fill: var(--brass); }
+.dial-index.change { fill: none; stroke: var(--brass); stroke-width: 1.4; }
+.readout { color: var(--muted); font-size: 12px; }
+.readout .big { margin: 2px 0 8px; font: 700 50px/1 var(--engraved); color: var(--text); font-variant-numeric: tabular-nums; }
+.readout #direction { min-height: 1.45em; color: var(--text-2); }
+.readout #turns { font-variant-numeric: tabular-nums; }
+
+/* Front X-ray */
+.front-view { width: 100%; flex: 1; min-height: 0; }
+.front-view .ring { fill: var(--wheel); stroke: var(--well); stroke-width: 1; }
+.front-view .ring.moving { stroke: #fff6d8; stroke-width: 2; }
+.front-view .cam { fill: var(--steel); stroke: var(--well); stroke-width: 1; }
+.front-view .fly { fill: var(--fly); stroke: var(--well); stroke-width: 1; }
+.front-view .fly.active { fill: #ff9c87; }
+.front-view .pin { fill: var(--pin); stroke: var(--well); stroke-width: 1.2; }
+.front-view .fence { fill: var(--go); }
+.front-view .fence.dropped { fill: #a4ffd9; }
+.front-view .nose { fill: var(--text); stroke: var(--well); stroke-width: 0.8; }
+.fence-line { stroke: var(--go); stroke-dasharray: 3 3; stroke-width: 1; opacity: 0.7; }
+.ring-label { fill: #1a1408; font: 700 15px var(--engraved); text-anchor: middle; }
+.small-label { fill: var(--go); font-size: 15px; }
+
+/* Gate alignment: each bar is a wheel rim laid flat, each gate a cut through it */
+#strip { flex: 1; min-height: 0; display: flex; align-items: center; }
+.strip { width: 100%; height: 100%; max-height: 250px; display: block; }
+.strip-label { fill: var(--text-2); font-size: 11px; }
+.strip-bar { fill: var(--wheel, var(--steel)); opacity: 0.62; }
+.strip-bar.moving { opacity: 1; }
+.strip-gate { fill: var(--panel); }
+.strip-gate.aligned { fill: #14513a; stroke: var(--go); stroke-width: 2; }
+.strip-off { fill: var(--text-2); font-size: 11px; text-anchor: end; font-variant-numeric: tabular-nums; }
+.strip-head { fill: var(--muted); font-size: 10px; text-anchor: middle; }
+.strip-head.fence-head { fill: var(--go); }
+.strip-dir { fill: var(--muted); font-size: 10px; }
+.strip-dir.end { text-anchor: end; }
+.gauge-line { stroke: var(--line-strong); stroke-width: 2; }
+.gauge-stop { stroke: var(--muted); stroke-width: 2; }
+.gauge-fly { fill: var(--fly); }
+.gauge-fly.active { fill: #ff9c87; }
+
+/* Show instructions option and its tooltip */
+.steps-row { position: relative; display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.steps-row .check { margin: 0; }
+.tip {
+  position: absolute; z-index: 5; top: calc(100% + 6px); left: 0; right: 0; padding: 10px 12px;
+  font-size: 12px; color: var(--text); background: var(--well); border: 1px solid var(--line-strong); border-radius: 6px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); visibility: hidden;
+}
+.tip-btn[aria-expanded='true'] ~ .tip, .tip-btn:focus-visible ~ .tip { visibility: visible; }
+@media (hover: hover) {
+  .tip-btn:hover ~ .tip { visibility: visible; }
+}
+
+/* Dial console */
+.console-head { display: flex; align-items: center; justify-content: space-between; margin: 18px 0 8px; }
+.console-head h4 { margin: 0; }
+.help-btn { width: 24px; height: 24px; padding: 0; border-radius: 50%; font-weight: 700; font-size: 12px; line-height: 1; }
+.help-btn[aria-expanded='true'] { border-color: var(--brass); color: var(--brass); }
+.console-row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; background: var(--well); border: 1px solid var(--line-strong); border-radius: 6px; padding: 4px 4px 4px 10px; }
+.console-row:focus-within { border-color: var(--brass); }
+.console-row .prompt { color: var(--brass); font-family: var(--mono); }
+#console-input { flex: 1; min-width: 0; background: transparent; border: 0; outline: none; color: var(--text); font: 13px var(--mono); padding: 4px 0; }
+#console-input::placeholder { color: #7f9088; }
+.console-tokens { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+.console-tokens:empty { display: none; }
+.console-tokens span { font: 12px var(--mono); padding: 2px 7px; border-radius: 4px; background: var(--panel-2); border: 1px solid var(--line); color: var(--muted); }
+.console-tokens span.active { color: #1c1708; background: var(--brass); border-color: var(--brass); }
+.console-tokens span.done { color: var(--text); }
+.console-tokens span.stopped { border-color: var(--warn); color: var(--warn); }
+.console-tokens span.skipped { text-decoration: line-through; opacity: 0.6; }
+.console-msg { margin: 6px 0; font-size: 12px; color: var(--warn); }
+.console-msg:empty { display: none; }
+.console-help { background: var(--well); border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; margin-bottom: 8px; font-size: 12px; color: var(--text-2); }
+.console-help p { margin: 6px 0; }
+.console-help table { border-collapse: collapse; margin: 6px 0; }
+.console-help td { padding: 3px 10px 3px 0; vertical-align: top; }
+.console-help b { color: var(--text); }
+code { font: 12px var(--mono); color: var(--brass); background: var(--panel-2); padding: 0 4px; border-radius: 3px; }
+kbd { font: 11px var(--mono); padding: 0 4px; border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 3px; background: var(--panel-2); color: var(--text); }
+.link-btn { background: none; border: 0; padding: 0 2px; color: var(--brass); text-decoration: underline; font-size: 12px; }
+.link-btn:hover { background: none; color: #f3da8b; }
+
+@media (min-width: 1001px) {
+  main { height: 0; } /* fill the window; the sidebar scrolls on its own */
+}
+@media (max-width: 1000px) {
+  main {
+    flex: none;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: clamp(320px, 55vh, 520px) auto auto 1fr auto;
+    grid-template-areas: 'view view' 'dial views' 'dial views' 'dial views' 'controls controls';
+    min-height: 0;
+  }
+  main.guided {
+    grid-template-rows: clamp(320px, 55vh, 520px) auto auto auto 1fr auto;
+    grid-template-areas: 'view view' 'guide guide' 'dial views' 'dial views' 'dial views' 'controls controls';
+  }
+  .guide { grid-area: guide; scroll-margin-top: 8px; }
+  /* Let the sidebar's panels take their own places in the page grid. */
+  #sidebar { display: contents; }
+  .dial-panel { grid-area: dial; position: relative; grid-template-columns: minmax(0, 1fr); align-items: start; justify-items: center; text-align: center; }
+  /*
+   * The dial and X-ray panels share three rows (heading, picture, details), so
+   * the two pictures always start level. The dial's centre is 128/240 of its
+   * width from its top and the X-ray's is 214/344, so the dial moves down by
+   * the difference to put the centres on one line. Keep the widths equal.
+   */
+  .dial-panel, .views-2d { grid-template-rows: subgrid; row-gap: 10px; }
+  #dial-host { grid-row: 2; width: 100%; max-width: 340px; }
+  .dial-panel .readout { grid-row: 3; }
+  .dial-widget { width: 100%; height: auto; aspect-ratio: 240 / 248; margin-top: 8.876%; }
+  .front-view { grid-area: 2 / 1; justify-self: center; width: 100%; max-width: 340px; height: auto; aspect-ratio: 344 / 386; }
+
+  /* The dial instructions become a tooltip on the ? button. */
+  #dial-help-btn { display: block; position: absolute; top: 8px; right: 8px; z-index: 2; }
+  .dial-panel .hint {
+    position: absolute; z-index: 5; top: 40px; left: 8px; right: 8px; padding: 10px 12px; text-align: left;
+    color: var(--text); background: var(--well); border: 1px solid var(--line-strong); border-radius: 6px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); visibility: hidden;
+  }
+  #dial-help-btn[aria-expanded='true'] ~ .hint, #dial-help-btn:focus-visible ~ .hint { visibility: visible; }
+
+  /* Front X-ray and gate alignment share one panel. */
+  .views-2d {
+    grid-area: views; display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; min-width: 0; padding: 14px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+  }
+  .views-2d > .panel { padding: 0; border: 0; background: none; }
+  .views-2d > #front-host { display: contents; }
+  #front-host h4 { grid-area: 1 / 1; margin: 0; }
+  #strip-host { grid-area: 3 / 1; }
+  .wide-only { display: none; }
+  #strip-host h4 { margin-bottom: 6px; }
+  #strip { flex: none; justify-content: center; }
+  .strip { height: auto; max-width: 300px; }
+
+  .controls-panel { grid-area: controls; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+  .console-head { margin-top: 0; }
+}
+@media (max-width: 1000px) and (hover: hover) {
+  #dial-help-btn:hover ~ .hint { visibility: visible; }
+}
+@media (max-width: 560px) {
+  .dial-panel, .controls-panel, .views-2d { padding: 12px 10px; }
+  .controls-panel { gap: 16px; }
+  .readout .big { font-size: 40px; }
+  #front-host h4 small { display: block; margin: 2px 0 0; }
+  .combo-inputs { gap: 5px; }
+  .combo-inputs label { font-size: 11px; white-space: nowrap; }
+  .combo-inputs input { padding-inline: 2px; font-size: 21px; }
+  /* One column, with "Show instructions" directly under the button it belongs to. */
+  .combo-section { display: flex; flex-direction: column; }
+  .combo-section .row.buttons { display: contents; }
+  #dial-all { margin-top: 10px; }
+  #scramble { order: 1; margin-top: 10px; }
+  .console-row { gap: 5px; padding-left: 7px; }
+  .console-row button { padding-inline: 8px; }
+  .console-section label.row { flex-wrap: wrap; gap: 6px; }
+  .console-section input[type='range'] { flex: 1 0 100%; }
+  .console-help { padding: 6px 8px; }
+  .console-help :is(tbody, tr, td) { display: block; }
+  .console-help td { padding-right: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
